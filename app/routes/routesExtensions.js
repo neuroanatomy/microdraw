@@ -3,7 +3,7 @@ const { relayedType, inertHeaders, sendText, sendFailure } = require('./relayed'
 // only public addresses, with size and time limits (S1a)
 const { fetchPublic, fetchOwn } = require('./publicFetch');
 // the pages' reading of what an address names: a JSON list or one image
-const { isZarrURL, isCziURL, parseDataset } = require('../public/js/page-helpers');
+const { isZarrURL, isSlideURL, parseDataset } = require('../public/js/page-helpers');
 
 /**
  * Whether a source is a path of this server ("/test_data/cat.json"), not an
@@ -69,8 +69,8 @@ module.exports = (app) => {
         return sendJson({ tileSources: [{ type: 'ome-zarr', url: address }] });
       }
 
-      // nor is a CZI file, which is gigabytes: the viewer asks the CZI service
-      if (isCziURL(address)) {
+      // nor is a CZI or TIFF file, which can be gigabytes: the viewer asks the CZI service
+      if (isSlideURL(address)) {
         return sendJson({ tileSources: [address] });
       }
 
@@ -90,8 +90,8 @@ module.exports = (app) => {
       }
       json.tileSources = json.tileSources.map((result) => {
         let tileSource = result;
-        if(typeof result === 'string' && (isZarrURL(result) || isCziURL(result))) {
-          // neither a store's files nor a CZI file can go through /getTile
+        if(typeof result === 'string' && (isZarrURL(result) || isSlideURL(result))) {
+          // neither a store's files nor a CZI or TIFF file can go through /getTile
           tileSource = new URL(result, sourceHostname + '/').href;
         } else if(typeof result === 'string' && own) {
           // on this server: the browser loads it itself

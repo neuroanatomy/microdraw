@@ -50,8 +50,9 @@
     What an address names, so that users need not know: a JSON list of images
     ({tileSources}), or one image. One DeepZoom image is recognised by what the
     address answers (a .dzi, or a tile service's address), an OME-Zarr store,
-    a folder, by its name. So is a CZI file, which is never fetched here (it is
-    gigabytes): the CZI service reads it and answers a DeepZoom description.
+    a folder, by its name. So is a slide (a CZI or TIFF file), which is never
+    fetched here (it can be gigabytes): the CZI service reads it, TIFF pyramids
+    too, and answers a DeepZoom description.
   */
   const OME_ZARR_READER = '/lib/omezarr-tilesource/omezarr-tilesource.js';
 
@@ -63,12 +64,12 @@
 
   /**
    * @param {string} url An address
-   * @returns {boolean} Whether it names a CZI file
+   * @returns {boolean} Whether it names a CZI or TIFF file
    */
-  const isCziURL = (url) => (/^[^?#]*\.czi([?#]|$)/i).test(url);
+  const isSlideURL = (url) => (/^[^?#]*\.(czi|tiff?)([?#]|$)/i).test(url);
 
   /**
-   * The address answering a CZI image's DeepZoom description: on the CZI
+   * The address answering a slide's DeepZoom description: on the CZI
    * service (window.MICRODRAW_CZI_SERVICE) with the file's whole address, or
    * the address itself when it is already on the service (its local files).
    * Annotations stay under the file's own address.
@@ -76,10 +77,10 @@
    * @param {string} [base] What relative addresses are relative to (the page)
    * @returns {string} The description's address; throws without a CZI service
    */
-  const cziAddress = (url, base) => {
+  const slideAddress = (url, base) => {
     const service = String(root.MICRODRAW_CZI_SERVICE || '').replace(/\/+$/, '');
     if (!service) {
-      throw new Error('no CZI service is configured, so this CZI file cannot be opened');
+      throw new Error('no CZI service is configured, so this CZI or TIFF file cannot be opened');
     }
     // outside a browser (the tests), absolute addresses need no base
     const page = base || (root.location && root.location.href);
@@ -138,12 +139,12 @@
     if (isZarrURL(url)) {
       return oneImage(zarrSource(url));
     }
-    const czi = isCziURL(url);
-    const address = czi ? cziAddress(url) : url;
+    const slide = isSlideURL(url);
+    const address = slide ? slideAddress(url) : url;
     const res = await root.fetch(address, init);
     if (!res.ok) {
       // the CZI service says why in its answer
-      const reason = czi ? `: ${(await res.text()).slice(0, 200)}` : '';
+      const reason = slide ? `: ${(await res.text()).slice(0, 200)}` : '';
       throw Object.assign(new Error(`${url} answered ${res.status}${reason}`), { status: res.status });
     }
 
@@ -259,7 +260,7 @@
       if (typeof s !== 'string') { return withTileUrlFunction(s); }
       if (isZarrURL(s)) { return zarrSource(s); }
 
-      return isCziURL(s) ? cziAddress(s, base) : s;
+      return isSlideURL(s) ? slideAddress(s, base) : s;
     });
     const stores = sources.filter((s) => s && typeof s === 'object' &&
       (s.type === 'ome-zarr' || isZarrURL(s.url || '')));
@@ -275,8 +276,8 @@
     loadScript,
     fetchJSON,
     isZarrURL,
-    isCziURL,
-    cziAddress,
+    isSlideURL,
+    slideAddress,
     parseDataset,
     fetchDataset,
     prepareTileSources,

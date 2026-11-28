@@ -24,8 +24,9 @@ const MAX_K = 12;
 const TAR = /^[A-Za-z0-9._\-/]{1,200}$/;
 const LEVEL = /^\d{1,2}$/;
 const POSITION = /^\d{1,4}$/;
-// what a tile may be: no SVG, which can hold scripts
-const IMAGE = /^\s*image\/(jpeg|png|gif|webp)\s*(;|$)/i;
+// what a tile may be: no SVG, which can hold scripts. brainmaps answers
+// image/jpg, which is not a registered type: it is relayed as image/jpeg
+const IMAGE = /^\s*image\/(jpeg|jpg|png|gif|webp)\s*(;|$)/i;
 
 const answerError = (status, message) => Object.assign(new Error(message), { status });
 
@@ -148,12 +149,14 @@ const relayTile = (res, { statusCode, headers, body }) => {
   if (statusCode !== 200) {
     return sendText(res, 502, 'brainmaps answered ' + statusCode);
   }
-  if (!IMAGE.test(type)) {
+  const image = IMAGE.exec(type);
+  if (!image) {
     return sendText(res, 502, 'brainmaps did not answer with an image');
   }
+  const subtype = image[1].toLowerCase();
   res.set(inertHeaders());
   // setHeader: res.set would add a charset
-  res.status(200).setHeader('content-type', type);
+  res.status(200).setHeader('content-type', 'image/' + (subtype === 'jpg' ? 'jpeg' : subtype));
   res.end(body);
 };
 

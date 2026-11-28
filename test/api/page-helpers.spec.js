@@ -1,7 +1,7 @@
 'use strict';
 
 const { assert } = require('chai');
-const { fetchJSON, loadScript, parseDataset, fetchDataset, prepareTileSources, isCziURL, cziAddress } = require('../../app/public/js/page-helpers');
+const { fetchJSON, loadScript, parseDataset, fetchDataset, prepareTileSources, isSlideURL, slideAddress } = require('../../app/public/js/page-helpers');
 
 // The pages' one loadScript and one fetchJSON (T002 C2, W10). No server, no
 // browser: fetch and document are stand-ins.
@@ -141,42 +141,48 @@ describe('Page helpers (T002 C2)', function () {
       delete global.MICRODRAW_CZI_SERVICE;
     });
 
-    it('isCziURL', function () {
-      for (const url of ['a.czi', 'https://h/A.CZI', 'https://h/a.czi?v=1', '/p/a.czi#x']) {
-        assert.isTrue(isCziURL(url), url);
+    it('isSlideURL', function () {
+      for (const url of [
+        'a.czi', 'https://h/A.CZI', 'https://h/a.czi?v=1', '/p/a.czi#x',
+        'a.tif', 'https://h/A.TIFF', 'https://h/s/token/download/a.tif?v=1'
+      ]) {
+        assert.isTrue(isSlideURL(url), url);
       }
-      for (const url of ['a.dzi', 'https://h/a.czi_files/1/0_0.jpg', 'https://h/a.czi/x.json', 'https://h/?f=a.czi.json']) {
-        assert.isFalse(isCziURL(url), url);
+      for (const url of [
+        'a.dzi', 'https://h/a.czi_files/1/0_0.jpg', 'https://h/a.czi/x.json', 'https://h/?f=a.czi.json',
+        'https://h/a.tif.dzi', 'https://h/a.tif/info.json', 'https://h/a.tif_files/1/0_0.jpg', 'https://h/iip?DeepZoom=/a.tif'
+      ]) {
+        assert.isFalse(isSlideURL(url), url);
       }
     });
 
-    it('cziAddress: a file is read through the service, which gets its whole address', function () {
+    it('slideAddress: a file is read through the service, which gets its whole address', function () {
       global.MICRODRAW_CZI_SERVICE = '/czi/';
-      assert.equal(cziAddress(RAW, BASE), `/czi/remote/${id(RAW)}.dzi`);
+      assert.equal(slideAddress(RAW, BASE), `/czi/remote/${id(RAW)}.dzi`);
       global.MICRODRAW_CZI_SERVICE = 'http://127.0.0.1:8799';
-      assert.equal(cziAddress(RAW, BASE), `http://127.0.0.1:8799/remote/${id(RAW)}.dzi`);
-      assert.equal(cziAddress('/files/a.czi', BASE), `http://127.0.0.1:8799/remote/${id('https://md.example.org/files/a.czi')}.dzi`);
+      assert.equal(slideAddress(RAW, BASE), `http://127.0.0.1:8799/remote/${id(RAW)}.dzi`);
+      assert.equal(slideAddress('/files/a.czi', BASE), `http://127.0.0.1:8799/remote/${id('https://md.example.org/files/a.czi')}.dzi`);
     });
 
-    it('cziAddress: an address on the service already answers a description', function () {
+    it('slideAddress: an address on the service already answers a description', function () {
       global.MICRODRAW_CZI_SERVICE = '/czi';
       for (const url of ['/czi/local/a.czi', 'https://md.example.org/czi/local/a.czi']) {
-        assert.equal(cziAddress(url, BASE), url);
+        assert.equal(slideAddress(url, BASE), url);
       }
-      assert.match(cziAddress('https://elsewhere.org/czi/local/a.czi', BASE), /^\/czi\/remote\//);
+      assert.match(slideAddress('https://elsewhere.org/czi/local/a.czi', BASE), /^\/czi\/remote\//);
     });
 
     // a service at the root of its host resolves to an address ending in /
-    it('cziAddress: also on a service without a path, however it is written', function () {
+    it('slideAddress: also on a service without a path, however it is written', function () {
       for (const service of ['http://127.0.0.1:8799', 'http://127.0.0.1:8799/']) {
         global.MICRODRAW_CZI_SERVICE = service;
         const own = 'http://127.0.0.1:8799/local/a.czi';
-        assert.equal(cziAddress(own, BASE), own, service);
+        assert.equal(slideAddress(own, BASE), own, service);
       }
     });
 
-    it('cziAddress: without a service, an error saying so', function () {
-      assert.throws(() => cziAddress(RAW, BASE), /no CZI service/);
+    it('slideAddress: without a service, an error saying so', function () {
+      assert.throws(() => slideAddress(RAW, BASE), /no CZI service/);
     });
 
     it('fetchDataset: asks the service, never the file; its error is passed on', async function () {

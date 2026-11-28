@@ -22,7 +22,7 @@
 // Run it on a person's computer: one request at a time, a delay between them.
 
 const fs = require('fs');
-const { tileUrlFunction, parseJSONP, parseDataset, isZarrURL, isCziURL } = require('../app/public/js/page-helpers');
+const { tileUrlFunction, parseJSONP, parseDataset, isZarrURL, isSlideURL } = require('../app/public/js/page-helpers');
 
 const USAGE = `Usage: node scripts/check-dataset-forms.js [options] <file>
 
@@ -221,8 +221,8 @@ const classifySource = async (source, options) => {
     return { source, kind: 'not reachable', entries: {}, reason: 'not an http(s) address' };
   }
   // read by our own readers, never fetched as a description here
-  if (isZarrURL(source) || isCziURL(source)) {
-    return { source, kind: 'plain', entries: {}, reason: 'OME-Zarr or CZI, not fetched' };
+  if (isZarrURL(source) || isSlideURL(source)) {
+    return { source, kind: 'plain', entries: {}, reason: 'OME-Zarr, CZI or TIFF, not fetched' };
   }
   try {
     const found = await (isJsonpAddress(url.href) ? classifyJsonp : classifyDataset)(url.href, options);

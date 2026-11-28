@@ -73,6 +73,11 @@ describe('GET /getJson of a single image', function () {
     assert.deepEqual(body(res), { tileSources: [`${upstreamURL}/page.czi`] });
   });
 
+  it('nor is a TIFF file', async function () {
+    const res = await getJson(`${upstreamURL}/page.tif`);
+    assert.deepEqual(body(res), { tileSources: [`${upstreamURL}/page.tif`] });
+  });
+
   it('a web page is neither: 404', async function () {
     assert.equal((await getJson(`${upstreamURL}/page`)).status, 404);
   });

@@ -96,8 +96,8 @@
    * @returns {Promise<object>} The description ({tileSources, names, ...})
    */
   const loadSourceJson = async (source) => {
-    // a CZI file is read by the CZI service: never fetched here, nor by /getJson
-    if (PageHelpers.isCziURL(source)) {
+    // a CZI or TIFF file is read by the CZI service: never fetched here, nor by /getJson
+    if (PageHelpers.isSlideURL(source)) {
       return PageHelpers.fetchDataset(source);
     }
     if (isSameOrigin(source)) {

@@ -2259,8 +2259,8 @@ const Microdraw = (function () {
           return;
         }
 
-        // a CZI file is read by the CZI service: never fetched here, nor by /getJson
-        if (PageHelpers.isCziURL(me.params.source)) {
+        // a CZI or TIFF file is read by the CZI service: never fetched here, nor by /getJson
+        if (PageHelpers.isSlideURL(me.params.source)) {
           PageHelpers.fetchDataset(me.params.source).then(resolve, reject);
 
           return;

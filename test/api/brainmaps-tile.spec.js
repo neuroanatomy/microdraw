@@ -29,6 +29,8 @@ describe('GET /brainmaps-tile (S1f)', function () {
   // by tar: what the stand-in answers
   const ANSWERS = {
     'a/image': (res) => res.writeHead(200, { 'Content-Type': 'image/jpeg' }).end(JPEG),
+    // what brainmaps.org itself answers
+    'a/jpg': (res) => res.writeHead(200, { 'Content-Type': 'image/jpg' }).end(JPEG),
     'a/moved': (res, query) => res.writeHead(301, {
       Location: `http://brainmaps.test:${port}${PHP}?tarName=a/image&tile=${query.get('tile')}`
     }).end(),
@@ -95,6 +97,13 @@ describe('GET /brainmaps-tile (S1f)', function () {
     assert.include(res.headers['content-security-policy'], 'sandbox');
     assert.deepEqual(res.body, JPEG);
     assert.deepEqual(asked, [{ host: `brainmaps.test:${port}`, url: `${PHP}?tarName=a/image&tile=0` }]);
+  });
+
+  it('relays brainmaps\' image/jpg as image/jpeg', async function () {
+    const res = await tile({ tar: 'a/jpg', l: '8', x: '0', y: '0' });
+    assert.equal(res.status, 200);
+    assert.equal(res.headers['content-type'], 'image/jpeg');
+    assert.deepEqual(res.body, JPEG);
   });
 
   // rm316-nissl.json's own arrays: L[k] where level k starts, W[k] its
