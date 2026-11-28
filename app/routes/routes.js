@@ -80,4 +80,6 @@ module.exports = (app) => {
 
   /* patches for bypassing CORS header restrictions */
   require('./routesExtensions')(app);
+  // brainmaps.org tiles, by level, x and y (S1f)
+  require('./brainmapsTile')(app);
 };
