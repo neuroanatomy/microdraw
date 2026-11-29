@@ -1,7 +1,9 @@
 'use strict';
 
 const { assert } = require('chai');
-const { fetchJSON, loadScript, parseDataset, fetchDataset, prepareTileSources, isSlideURL, slideAddress } = require('../../app/public/js/page-helpers');
+const {
+  fetchJSON, loadScript, parseDataset, fetchDataset, prepareTileSources, isSlideURL, slideAddress, isScriptSource, tileUrlFunction
+} = require('../../app/public/js/page-helpers');
 
 // The pages' one loadScript and one fetchJSON (T002 C2, W10). No server, no
 // browser: fetch and document are stand-ins.
@@ -130,6 +132,57 @@ describe('Page helpers (T002 C2)', function () {
   it('prepareTileSources: DeepZoom alone loads nothing', async function () {
     const sources = ['a.dzi', 'https://host/slide.tiles', { type: 'image', url: 'a.png' }];
     assert.deepEqual(await prepareTileSources(sources, () => Promise.reject(new Error('loaded')), 'http://host/'), sources);
+  });
+
+  // S1e: OpenSeadragon loads an address ending in .js with a <script> ($.jsonp,
+  // its test /\.js$/ on the whole address); OSD: whether OpenSeadragon itself
+  // would run it
+  describe('tile sources that would run as a script (S1e)', function () {
+    const refused = [
+      ['x.js', 'OSD runs it'],
+      ['https://other.site/a/x.js', 'OSD runs it'],
+      ['https://other.site/x?a=.js', 'OSD runs it: the server answers x'],
+      ['https://other.site/x#.js', 'OSD runs it: the server answers x'],
+      ['/getTile?source=https://other.site/x.js', 'OSD requests it, as octet-stream'],
+      ['https://other.site/x.js?a=1', 'OSD does not: its test is on the whole address'],
+      ['https://other.site/x.js#f', 'OSD does not'],
+      ['https://other.site/X.JS', 'OSD does not: its test is case-sensitive'],
+      ['https://other.site/x%2Ejs', 'OSD does not: it does not decode'],
+      ['https://other.site/x%2ejs?a', 'OSD does not'],
+      ['https://other.site/x.js ', 'OSD does not'],
+      ['{"type":"openstreetmaps","url":"https://other.site/x.js"}', 'OSD parses the JSON, then runs its url'],
+      [['https://other.site/x.js'], 'OSD opens each address of an array'],
+      [{ type: 'openstreetmaps', url: 'https://other.site/x.js' }, 'OSD runs an object\'s url'],
+      [{ width: 9, height: 9, getTileUrl: 'function (l, x, y) { return "a"; }', url: 'x.js' }, 'OSD runs it too'],
+      [{ tileSource: 'https://other.site/x.js' }, 'OSD opens a nested tileSource'],
+      [{ tileSource: { url: 'x.JS' } }, 'OSD does not'],
+      [[[[[['a.dzi']]]]], 'nested too deep to tell']
+    ];
+    refused.forEach(([source, note]) => {
+      it(`refused: ${JSON.stringify(source)} (${note})`, async function () {
+        assert.isTrue(isScriptSource(source));
+        let err;
+        await prepareTileSources(['a.dzi', source], () => Promise.resolve(), 'http://host/').catch((e) => { err = e; });
+        assert.match(err && err.message, /ending in \.js is not supported/);
+      });
+    });
+
+    it('still accepted: other addresses, tilesUrl and getTileUrl (images), /brainmaps-tile, .jsonp, .json', async function () {
+      // eslint-disable-next-line no-template-curly-in-string -- a getTileUrl string, as datasets hold it
+      const brainmaps = { width: 9, height: 9, tileSize: 256, getTileUrl: 'function (l, x, y) { return `/brainmaps-tile?tar=a/b.js&min=8&l=${l}&x=${x}&y=${y}`; }' };
+      const fine = [
+        'a.dzi', 'https://other.site/x.jsonp', 'https://other.site/x.json', 'https://other.site/x.mjs',
+        'https://other.site/x.js.dzi', 'https://other.site/x.jsx', 'https://other.site/x?f=a.js&g=1',
+        '<Image TileSize="256"><Size Width="1" Height="1"/></Image>',
+        { type: 'zoomifytileservice', width: 9, height: 9, tilesUrl: 'https://other.site/tiles.js' },
+        { type: 'image', url: 'a.png' }, brainmaps, { type: 'ome-zarr', url: 'https://other.site/a.zarr' }
+      ];
+      fine.forEach((source) => assert.isFalse(isScriptSource(source), JSON.stringify(source)));
+      const prepared = await prepareTileSources(fine, () => Promise.resolve(), 'http://host/');
+      assert.lengthOf(prepared, fine.length);
+      assert.equal(prepared[10].getTileUrl(9, 1, 0), '/brainmaps-tile?tar=a/b.js&min=8&l=9&x=1&y=0');
+      assert.equal(tileUrlFunction(brainmaps.getTileUrl)(8, 0, 0), '/brainmaps-tile?tar=a/b.js&min=8&l=8&x=0&y=0');
+    });
   });
 
   // eslint-disable-next-line max-statements

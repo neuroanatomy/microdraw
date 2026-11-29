@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* eslint-disable max-lines -- one script: fetch, classify, print; 2026-11-29 */
 'use strict';
 
 // Which datasets D42 (decisions.md) now refuses (S1d). Reads a list of
@@ -9,8 +10,10 @@
 //   refused getTileUrl     a getTileUrl string tileUrlFunction refuses
 //   accepted jsonp         .jsonp files, all of the form f(JSON)
 //   refused jsonp          a .jsonp file parseJSONP refuses
-//   .js entry              a tileSources address ending in .js, which
-//                          OpenSeadragon loads with a <script> (not D42's)
+//   .js entry              a tileSources entry holding an address ending in
+//                          .js, which OpenSeadragon loads with a <script>:
+//                          the viewer refuses it (S1e, page-helpers.js
+//                          isScriptSource)
 //   not a dataset          an answer that is neither JSON nor DeepZoom
 //   not reachable          not http(s), an error status, a network error or a time-out
 // A list's entries are classified too: each tileSources object with a
@@ -22,7 +25,9 @@
 // Run it on a person's computer: one request at a time, a delay between them.
 
 const fs = require('fs');
-const { tileUrlFunction, parseJSONP, parseDataset, isZarrURL, isSlideURL } = require('../app/public/js/page-helpers');
+const {
+  tileUrlFunction, parseJSONP, parseDataset, isZarrURL, isSlideURL, isScriptSource
+} = require('../app/public/js/page-helpers');
 
 const USAGE = `Usage: node scripts/check-dataset-forms.js [options] <file>
 
@@ -44,7 +49,6 @@ const MAX_REDIRECTS = 5;
 const sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 const pathOf = (url) => url.split(/[?#]/)[0];
 const isJsonpAddress = (url) => (/\.jsonp$/i).test(pathOf(url));
-const isScriptAddress = (url) => (/\.js$/i).test(pathOf(url));
 
 /**
  * The sources a list file names
@@ -137,11 +141,12 @@ const classifyGetTileUrl = (code) => {
  * @returns {string|null|Promise<string>} Its class
  */
 const classifyEntry = (entry, base, options) => {
+  // refused by the viewer before anything else in the entry is read
+  if (isScriptSource(entry)) { return '.js entry'; }
   if (entry && typeof entry === 'object' && typeof entry.getTileUrl === 'string') {
     return classifyGetTileUrl(entry.getTileUrl);
   }
-  if (typeof entry !== 'string' || !(isScriptAddress(entry) || isJsonpAddress(entry))) { return null; }
-  if (isScriptAddress(entry)) { return '.js entry'; }
+  if (typeof entry !== 'string' || !isJsonpAddress(entry)) { return null; }
 
   return Promise.resolve()
     // eslint-disable-next-line no-use-before-define -- a .jsonp entry is read as a source

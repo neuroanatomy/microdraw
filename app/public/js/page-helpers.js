@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- the pages' reading of datasets, in one file (D42, S1e); 2026-11-29 */
 /**
  * The request helpers of microdraw's pages (T002 C2, W10): loadScript,
  * fetchJSON and the reading of what a ?source= address names, for the viewer (microdraw.js, on /data and on
@@ -242,6 +243,76 @@
     return JSON.parse(found[1]);
   };
 
+  /*
+    OpenSeadragon loads a tile source address ending in .js with a <script>
+    ($.jsonp in TileSource.getImageInfo, whose test is /\.js$/ on the whole
+    address, query and fragment included), so such an entry would run another
+    site's code on this site (S1e). Refused: an address whose end, or whose
+    path, ends in .js, in any case, percent-encoded or not; wherever
+    OpenSeadragon takes an address it requests that way: a string entry, a
+    string it reads as JSON, an array, an object's url and its tileSource.
+    An object's tilesUrl and getTileUrl name tiles, loaded as images.
+  */
+  const SCRIPT_END = /\.js$/i;
+  const SCRIPT_PATH = /^[^?#]*\.js(?:[?#]|$)/i;
+  // a string OpenSeadragon parses as JSON (Viewer.addTiledImage)
+  const OSD_JSON = /^\s*[{[].*[}\]]\s*$/;
+  const MAX_DEPTH = 4;
+
+  const decoded = (url) => {
+    try {
+      return decodeURIComponent(url);
+    } catch (err) {
+      return url;
+    }
+  };
+
+  /**
+   * @param {string} url An address
+   * @returns {boolean} Whether it, or its path, ends in .js
+   */
+  const isScriptURL = (url) => [url, decoded(url)].map((u) => u.trim())
+    .some((u) => SCRIPT_END.test(u) || SCRIPT_PATH.test(u));
+
+  /**
+   * Whether a dataset entry holds an address OpenSeadragon could load as a script
+   * @param {*} entry One of a list's tileSources
+   * @param {number} [depth] How deep in the entry this is
+   * @returns {boolean} True if it does, or is nested too deep to tell
+   */
+  const isScriptSource = (entry, depth = 0) => {
+    if (depth > MAX_DEPTH) { return true; }
+    if (typeof entry === 'string') {
+      // eslint-disable-next-line no-use-before-define -- the two call each other
+      return isScriptString(entry, depth);
+    }
+    if (Array.isArray(entry)) { return entry.some((e) => isScriptSource(e, depth + 1)); }
+    if (entry && typeof entry === 'object') {
+      return (typeof entry.url === 'string' && isScriptURL(entry.url)) ||
+        (typeof entry.tileSource !== 'undefined' && isScriptSource(entry.tileSource, depth + 1));
+    }
+
+    return false;
+  };
+
+  /**
+   * A string entry: an address, or JSON that OpenSeadragon parses
+   * @param {string} entry The entry
+   * @param {number} depth How deep in the entry this is
+   * @returns {boolean} Whether it holds an address ending in .js
+   */
+  const isScriptString = (entry, depth) => {
+    if (!OSD_JSON.test(entry)) { return isScriptURL(entry); }
+    try {
+      return isScriptSource(JSON.parse(entry), depth + 1);
+    } catch (err) {
+      return isScriptURL(entry);
+    }
+  };
+
+  const scriptRefused = () => new Error('a tile source address ending in .js is not supported: ' +
+    'it would be run as a script');
+
   const withTileUrlFunction = (source) => (source && typeof source.getTileUrl === 'string'
     ? { ...source, getTileUrl: tileUrlFunction(source.getTileUrl) }
     : source);
@@ -257,6 +328,7 @@
    */
   const prepareTileSources = async (tileSources, load, base) => {
     const sources = tileSources.map((s) => {
+      if (isScriptSource(s)) { throw scriptRefused(); }
       if (typeof s !== 'string') { return withTileUrlFunction(s); }
       if (isZarrURL(s)) { return zarrSource(s); }
 
@@ -282,7 +354,8 @@
     fetchDataset,
     prepareTileSources,
     tileUrlFunction,
-    parseJSONP
+    parseJSONP,
+    isScriptSource
   };
 
   if (typeof module === 'object' && module.exports) {

@@ -36,6 +36,12 @@ describe('Datasets D42 refuses (S1d)', function () {
     '/bad.jsonp': text(`f({tileSources: ['a.dzi'], secret: '${SECRET}'})`),
     '/entries.json': json({ tileSources: ['ok.jsonp', 'ok.jsonp', '/bad.jsonp', 'missing.jsonp'] }),
     '/script.json': json({ tileSources: ['https://tiles.example.org/info.js', 'a.dzi'] }),
+    '/script-forms.json': json({
+      tileSources: [
+        'https://tiles.example.org/info.JS?a=1', { type: 'openstreetmaps', url: 'https://tiles.example.org/x.js' },
+        { getTileUrl: REFUSED, url: 'x%2Ejs' }, { tileSource: 'x#.js' }, 'a.dzi'
+      ]
+    }),
     '/redirect': (res) => res.writeHead(302, { Location: '/accepted.json' }).end(),
     '/loop': (res) => res.writeHead(302, { Location: '/loop' }).end(),
     '/page': text(`<html><body>${SECRET}</body></html>`),
@@ -100,6 +106,12 @@ describe('Datasets D42 refuses (S1d)', function () {
   it('a .js entry, which OpenSeadragon loads as a script, is flagged and not fetched', async function () {
     assert.equal(await classOf('/script.json'), '.js entry');
     assert.deepEqual(asked, ['/script.json']);
+  });
+
+  it('every form the viewer refuses as a script is a .js entry (S1e): case, query, encoding, url, tileSource', async function () {
+    const found = await classifySource(at('/script-forms.json'), options);
+    assert.equal(found.kind, '.js entry');
+    assert.deepEqual(found.entries, { '.js entry': 4 });
   });
 
   it('follows up to 5 redirects', async function () {
