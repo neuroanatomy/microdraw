@@ -230,3 +230,6 @@ bump the path in `app/public/js/microdraw.js`, and update its entry in
 ## License
 This project is licensed under GNU GPL v3 or any later version.
 
+## LLM usage
+LLMs including Claude and Qwen are used for development and maintenance
+
