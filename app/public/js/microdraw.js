@@ -2328,6 +2328,7 @@ const Microdraw = (function () {
         me.loadScript("/lib/nwl-components/chat/nwl-components-chat.umd.js")
           .then(() => me.loadScript("/js/microdraw-ws.js")),
         me.loadScript("/js/unsaved-stash.js"),
+        me.loadScript("/js/text-input-memory.js"),
         me.loadScript("/js/regions-list.js"),
         me.loadScript("/js/rectangle-labels.js"),
         // floatingPanel() for the labels and layers panels (nwl-components 3.2.0)
@@ -2607,11 +2608,13 @@ const Microdraw = (function () {
     },
 
     /**
+       * @desc Show the chat or the script, or hide the area, and remember the choice
        * @param {string} mode One from Chat or Script; anything else hides the area
        * @returns {void}
        */
     toggleTextInput: function (mode) {
       if (me.textArea) { me.textArea.show(mode); }
+      window.TextInputMemory.save(mode);
     },
 
     /**
@@ -2679,6 +2682,7 @@ const Microdraw = (function () {
       me.initTextInputResize();
 
       Consolita.init(me.dom.querySelector("#logScript"), me.dom);
+      window.TextInputMemory.restore(me.dom);
 
       window.addEventListener("resize", function() {
         me.resizeAnnotationOverlay();
