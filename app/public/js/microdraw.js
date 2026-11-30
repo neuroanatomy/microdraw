@@ -2807,7 +2807,9 @@ const Microdraw = (function () {
         maxZoomPixelRatio:10,
         preserveViewport: true,
         // debugMode: true,
-        imageSmoothingEnabled: false
+        imageSmoothingEnabled: false,
+        // tile requests started per screen frame: with OpenSeadragon's 1, a view waits a frame per tile
+        maxTilesPerFrame: 8
       });
 
       /* The navigator draws with the canvas drawer, not WebGL. OSD 6.0.2 builds the
