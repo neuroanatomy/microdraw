@@ -563,7 +563,8 @@
       imageSmoothingEnabled: false,
       gestureSettingsMouse: { clickToZoom: false },
       // as microdraw.js
-      maxTilesPerFrame: 8
+      maxTilesPerFrame: 8,
+      timeout: 120000
     });
     state.viewer.addHandler('open', onImageOpened);
     state.viewer.addHandler('open-failed', () => setViewerState('error', 'This image could not be loaded.'));

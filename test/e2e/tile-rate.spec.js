@@ -17,6 +17,8 @@ project.files.list = [{ source: SOURCE, name: 'cat' }];
 
 // the value of the viewer, and of the image it has open
 const rates = (viewer) => [viewer.maxTilesPerFrame, viewer.world.getItemAt(0).maxTilesPerFrame];
+// a slow tile service queues tiles: OpenSeadragon's default of 30 s fails the last ones
+const TILE_TIMEOUT = 120000;
 
 describe('Tile requests per frame', () => {
   let context;
@@ -44,6 +46,7 @@ describe('Tile requests per frame', () => {
     await H.openData(page, U.url(`/data?source=${SOURCE}&slice=0`));
     const viewer = await page.evaluateHandle(() => window.Microdraw.viewer);
     assert.deepEqual(await page.evaluate(rates, viewer), [TILES_PER_FRAME, TILES_PER_FRAME]);
+    assert.equal(await page.evaluate((v) => v.imageLoader.timeout, viewer), TILE_TIMEOUT);
   }).timeout(U.longTimeout);
 
   it('is 8 in the embedded viewer', async () => {
@@ -53,5 +56,6 @@ describe('Tile requests per frame', () => {
       window.MicrodrawEmbed.viewer.world.getItemCount() > 0, { polling: 50, timeout: U.mediumTimeout });
     const viewer = await page.evaluateHandle(() => window.MicrodrawEmbed.viewer);
     assert.deepEqual(await page.evaluate(rates, viewer), [TILES_PER_FRAME, TILES_PER_FRAME]);
+    assert.equal(await page.evaluate((v) => v.imageLoader.timeout, viewer), TILE_TIMEOUT);
   }).timeout(U.longTimeout);
 });
