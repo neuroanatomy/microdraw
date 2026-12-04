@@ -2027,6 +2027,8 @@ const Microdraw = (function () {
       }
     },
     viewerOpenImage: (image) => {
+      // CZI service tiles are slow: those over the limit wait in OSD, not in the browser using up their timeout
+      me.viewer.imageLoader.jobLimit = PageHelpers.isSlideServiceAddress(image.source) ? 6 : 0;
       me.viewer.open(image.source);
     },
 
@@ -2810,7 +2812,6 @@ const Microdraw = (function () {
         imageSmoothingEnabled: false,
         // tile requests started per screen frame: with OpenSeadragon's 1, a view waits a frame per tile
         maxTilesPerFrame: 8,
-        // a slow tile service (CZI at full resolution) queues tiles: the default 30 s fails the last ones
         timeout: 120000
       });
 

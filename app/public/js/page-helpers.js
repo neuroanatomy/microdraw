@@ -344,7 +344,23 @@
     return sources;
   };
 
+  /**
+   * Whether an image's source is answered by the CZI service
+   * @param {*} source A tile source
+   * @returns {boolean} True for an address on the service
+   */
+  const isSlideServiceAddress = (source) => {
+    const service = String(root.MICRODRAW_CZI_SERVICE || '').replace(/\/+$/, '');
+    if (!service || typeof source !== 'string') {
+      return false;
+    }
+    const base = root.location.href;
+
+    return new URL(source, base).href.startsWith(new URL(`${service}/`, base).href);
+  };
+
   const api = {
+    isSlideServiceAddress,
     loadScript,
     fetchJSON,
     isZarrURL,
